@@ -61,6 +61,9 @@
   .habit .cost, .habit .total { color:var(--bad); }
   #update { display:none; margin-top:18px; background:none; border:1px solid var(--line); color:var(--muted);
             border-radius:10px; padding:8px 14px; font-size:.9rem; cursor:pointer; }
+  #sample { display:block; margin:10px auto 0; background:none; border:1px solid var(--line); color:var(--muted);
+            border-radius:10px; padding:8px 14px; font-size:.9rem; cursor:pointer; }
+  #sample:hover { color:var(--ink); }
   #topbar { display:flex; align-items:baseline; justify-content:space-between; gap:12px;
             margin-bottom:14px; flex-wrap:wrap; }
   #topbar h1 { margin-bottom:0; }
@@ -171,8 +174,9 @@
 
   <section id="flightlist"></section>
 
-  <div id="drop">Drop your calendar here<small>.ics — parsed once, saved for good</small></div>
-  <input type="file" id="file" accept=".ics,text/calendar" hidden>
+  <div id="drop">Drop your calendar here<small>.ics or .csv — parsed once, saved for good</small></div>
+  <input type="file" id="file" accept=".ics,text/calendar,.csv,text/csv" hidden>
+  <button type="button" id="sample">No calendar handy? Try a sample week</button>
   <div id="status"></div>
   <div id="result"></div>
   <button id="update">Update calendar</button>
@@ -483,6 +487,30 @@ async function importFile(f) {
     status.textContent = err.message;
   }
 }
+
+// "Try a sample week": three flights next week, so a first-time visitor
+// sees a plan without needing a calendar file.
+async function importSample() {
+  saveInputs();
+  status.className = '';
+  status.textContent = 'Loading a sample week…';
+  result.innerHTML = '';
+  try {
+    const form = new FormData();
+    form.append('home', homeIn.value.trim());
+    const res = await api('/api/sample', { method: 'POST', body: form });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Could not load the sample');
+    status.textContent = data.newFlights
+      ? `Added ${data.newFlights} sample flights for next week. Check them to plan.`
+      : 'The sample week is already loaded.';
+    await init();
+  } catch (err) {
+    status.className = 'err';
+    status.textContent = err.message;
+  }
+}
+document.getElementById('sample').addEventListener('click', importSample);
 
 async function plan() {
   if (!flights.length) return;

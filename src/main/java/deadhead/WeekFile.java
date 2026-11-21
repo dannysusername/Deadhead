@@ -23,6 +23,19 @@ public class WeekFile {
         return parse(Files.readAllLines(csv));
     }
 
+    /**
+     * The upload's CSV form (from,to,date,departure per line, "#" comments) as
+     * calendar events titled "FROM to TO", so it goes through the same import
+     * as an .ics. Bad lines fail loudly with the line in the message.
+     */
+    public static List<IcsParser.Event> toEvents(String csv) {
+        List<IcsParser.Event> events = new ArrayList<>();
+        for (Trip t : parse(csv.lines().toList())) {
+            events.add(new IcsParser.Event(t.departure(), t.from().code() + " to " + t.to().code()));
+        }
+        return events;
+    }
+
     public static List<Trip> parse(List<String> lines) {
         List<Trip> trips = new ArrayList<>();
         int n = 0;

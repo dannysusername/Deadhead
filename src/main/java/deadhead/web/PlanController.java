@@ -136,6 +136,24 @@ public class PlanController {
     }
 
     /** Flights in a date range, for the picker. Conflicts arrive pre-flagged. */
+    /**
+     * "Try a sample week": imports three South Florida flights dated next
+     * week (Mon/Wed/Fri), so anyone can see a plan without a calendar file.
+     * Same import as an upload; importing it twice adds nothing new.
+     */
+    @PostMapping("/api/sample")
+    public FlightStore.ImportStats importSample(
+            @RequestParam(name = "home", defaultValue = "") String home) {
+        long userId = current.id();
+        java.time.LocalDate monday = java.time.LocalDate.now()
+            .with(java.time.temporal.TemporalAdjusters.next(java.time.DayOfWeek.MONDAY));
+        String csv = String.join("\n",
+            "TMB,EYW," + monday + ",09:00",
+            "EYW,APF," + monday.plusDays(2) + ",10:00",
+            "APF,TMB," + monday.plusDays(4) + ",15:00");
+        return store.importIcs(userId, csv, homeBase(home, userId), null);
+    }
+
     @GetMapping("/api/flights")
     public List<FlightStore.FlightView> flights(
             @RequestParam("from") LocalDate from,

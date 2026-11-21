@@ -64,7 +64,10 @@ public class FlightStore {
      *               not-flights — the import still succeeds, it just sees less.
      */
     public ImportStats importIcs(long userId, String ics, Airport home, String apiKey) {
-        List<IcsParser.Event> events = IcsParser.parse(ics);
+        // An .ics calendar, or the from,to,date,time .csv the page also offers.
+        List<IcsParser.Event> events = ics.contains("BEGIN:VCALENDAR")
+            ? IcsParser.parse(ics)
+            : WeekFile.toEvents(ics);
         if (events.isEmpty()) throw new IllegalArgumentException("No events found in that file.");
 
         Lock lock = importLocks.computeIfAbsent(userId, id -> new ReentrantLock());
