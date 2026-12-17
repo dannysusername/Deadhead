@@ -112,6 +112,49 @@ public class FlightStore {
         }
     }
 
+    /** A guest's week: the flights read from a file, never saved. */
+    public record Preview(List<FlightView> flights, List<Trip> trips) {}
+
+    /**
+     * Reads an .ics or week .csv the same way {@link #importIcs} does, but
+     * keeps the flights in memory only (specs/001-guest-plan-preview). No
+     * database, no Claude: only "FROM to TO" titles are read, which is what
+     * a guest without an API key gets on import too.
+     */
+    public Preview preview(String content, int maxFlights) {
+        List<IcsParser.Event> events = content.contains("BEGIN:VCALENDAR")
+            ? IcsParser.parse(content)
+            : WeekFile.toEvents(content);
+        if (events.isEmpty()) throw new IllegalArgumentException("No events found in that file.");
+        List<Entry> found = new ArrayList<>();
+        for (IcsParser.Event e : events) {
+            String[] codes = codePattern(e.text());
+            if (codes != null) found.add(flight(e, codes[0], codes[1]));
+        }
+        if (found.isEmpty()) {
+            throw new IllegalArgumentException(
+                "No flights found. Titles like \"TMB to EYW\" work without an account.");
+        }
+        if (found.size() > maxFlights) {
+            throw new IllegalArgumentException(
+                "That file has " + found.size() + " flights. Without an account you can plan up to "
+                + maxFlights + "; create a free account to plan them all.");
+        }
+        found.sort(Comparator.comparing(Entry::departure));
+        List<FlightView> views = new ArrayList<>();
+        List<Trip> trips = new ArrayList<>();
+        var seen = new java.util.HashSet<String>();
+        for (Entry e : found) {
+            boolean clash = !seen.add(e.departure());
+            views.add(new FlightView(e.hash(), e.departure(), e.from(), e.to(), e.text(), clash));
+            if (!clash) {
+                trips.add(new Trip(e.hash(), new Airport(e.from()), new Airport(e.to()),
+                    LocalDateTime.parse(e.departure())));
+            }
+        }
+        return new Preview(views, trips);
+    }
+
     /** Returns the number of flights found. Events Claude skips are cached as not-flights. */
     private int parseWithClaude(String apiKey, List<IcsParser.Event> batch,
                                 Airport home, Map<String, Entry> into) {

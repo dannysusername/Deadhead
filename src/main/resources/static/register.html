@@ -13,6 +13,7 @@
 <main class="card">
   <div class="brand">Deadhead ✈️</div>
 
+  <p id="fromTry" class="msg ok" hidden>Create your account and the week you just planned comes with you.</p>
   <h1>Create your account</h1>
 
   <div id="msg" class="msg err" hidden></div>
@@ -43,6 +44,8 @@
 
 <script>
 const form = document.getElementById('form');
+// specs/001-guest-plan-preview: coming from /try, the session's week is imported on signup.
+if (new URLSearchParams(location.search).has('fromTry')) document.getElementById('fromTry').hidden = false;
 const msg = document.getElementById('msg');
 const go = document.getElementById('go');
 

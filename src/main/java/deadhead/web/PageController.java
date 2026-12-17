@@ -19,4 +19,20 @@ public class PageController {
     String register() {
         return "forward:/register.html";
     }
+
+    /** Try Deadhead without an account (specs/001-guest-plan-preview). */
+    @GetMapping("/try")
+    public String tryIt() {
+        return "forward:/try.html";
+    }
+
+    /**
+     * For Heroku and uptime checks: answers without touching the database,
+     * so a ping never wakes Neon (specs/002-cold-start-error).
+     */
+    @GetMapping(path = "/healthz", produces = "text/plain")
+    @org.springframework.web.bind.annotation.ResponseBody
+    public String healthz() {
+        return "ok";
+    }
 }
