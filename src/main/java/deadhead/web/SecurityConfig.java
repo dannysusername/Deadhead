@@ -48,7 +48,7 @@ public class SecurityConfig {
                 .ignoringRequestMatchers("/api/register", "/api/guest/plan"))   // no account to protect yet
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/login", "/login.html", "/register", "/register.html",
-                                 "/api/register", "/try", "/try.html", "/api/guest/plan", "/style.css", "/favicon.ico", "/favicon.svg",
+                                 "/api/register", "/healthz", "/try", "/try.html", "/api/guest/plan", "/style.css", "/favicon.ico", "/favicon.svg",
                                  "/favicon-32.png", "/apple-touch-icon.png", "/error")
                     .permitAll()
                 .anyRequest().authenticated())

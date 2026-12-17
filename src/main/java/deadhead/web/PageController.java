@@ -25,4 +25,14 @@ public class PageController {
     public String tryIt() {
         return "forward:/try.html";
     }
+
+    /**
+     * For Heroku and uptime checks: answers without touching the database,
+     * so a ping never wakes Neon (specs/002-cold-start-error).
+     */
+    @GetMapping(path = "/healthz", produces = "text/plain")
+    @org.springframework.web.bind.annotation.ResponseBody
+    public String healthz() {
+        return "ok";
+    }
 }
