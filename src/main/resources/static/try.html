@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Try Deadhead without an account</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<style>
+  /* specs/001-guest-plan-preview. Same look as the planner (index.html). */
+  :root { --ink:#1a2332; --muted:#6b7686; --line:#e3e7ee; --good:#0a7d43; --bad:#a33; --bg:#f6f8fb; --card:#fff; }
+  @media (prefers-color-scheme: dark) { :root { --ink:#e8ecf3; --muted:#93a0b4; --line:#2a3444; --bg:#131a24; --card:#1a2332; } }
+  * { box-sizing:border-box; margin:0; }
+  body { font-family:-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); padding:28px 16px 48px; }
+  main { max-width:620px; margin:0 auto; }
+  h1 { font-size:1.6rem; letter-spacing:-0.02em; margin-bottom:6px; }
+  .sub { color:var(--muted); margin-bottom:14px; }
+  .banner { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin:12px 0; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .banner span { flex:1; min-width:200px; }
+  .btn { background:var(--good); color:#fff; border:none; border-radius:10px; padding:9px 14px; font-size:.95rem; cursor:pointer; text-decoration:none; }
+  .ghost { background:none; border:1px solid var(--line); color:var(--ink); border-radius:10px; padding:8px 14px; font-size:.9rem; cursor:pointer; }
+  #status { margin:14px 2px; color:var(--muted); }
+  #status.err { color:var(--bad); }
+  .flight { display:flex; gap:10px; padding:9px 16px; border-top:1px solid var(--line); }
+  .flight:first-of-type { border-top:none; }
+  .fwhen { color:var(--muted); font-size:.83rem; min-width:120px; font-variant-numeric:tabular-nums; }
+  .froute { font-weight:600; }
+  .hero { background:var(--good); color:#fff; border-radius:14px; padding:18px 20px; margin:18px 0 14px; }
+  .hero .big { font-size:2rem; font-weight:700; }
+  .hero .cap { opacity:.9; font-size:.9rem; margin-top:2px; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:14px; margin:14px 0; overflow:hidden; }
+  section h2, summary { font-size:.95rem; font-weight:600; padding:14px 20px 10px; }
+  summary { cursor:pointer; color:var(--muted); padding-bottom:14px; }
+  .step { display:flex; gap:12px; padding:10px 20px; border-top:1px solid var(--line); align-items:baseline; }
+  .when { color:var(--muted); font-size:.85rem; min-width:76px; flex-shrink:0; }
+  .what { flex:1; font-size:.95rem; }
+  .cost { font-weight:600; white-space:nowrap; }
+  .total { display:flex; justify-content:space-between; padding:13px 20px; border-top:2px solid var(--ink); font-weight:700; }
+  .habit .cost, .habit .total { color:var(--bad); }
+  label.upload { display:inline-block; }
+  label.upload input { display:none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Deadhead ✈️</h1>
+  <p class="sub">Where should the plane spend each night between trips? Here's a sample week of three charter flights, planned the cheapest way.</p>
+
+  <div class="banner">
+    <span>Nothing is saved until you create an account. Your week comes with you when you do.</span>
+    <a class="btn" href="/register?fromTry">Create free account</a>
+  </div>
+
+  <div class="banner">
+    <span>Have your own schedule? Upload an .ics calendar or a from,to,date,time .csv (up to 1 MB).</span>
+    <label class="upload ghost">Upload my week<input type="file" id="file" accept=".ics,.csv,text/calendar,text/csv"></label>
+    <button class="ghost" id="again">Back to the sample</button>
+  </div>
+
+  <div id="status">Planning the sample week…</div>
+  <section id="flights" hidden></section>
+  <div id="result"></div>
+  <p class="sub" style="margin-top:18px">Live plane tracking, calendar sync and AI reading of free-text calendars come with an account. Already have one? <a href="/login">Sign in</a>.</p>
+</main>
+<script>
+const status = document.getElementById('status');
+const result = document.getElementById('result');
+const flightsEl = document.getElementById('flights');
+const money = n => '$' + n.toLocaleString();
+const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+async function plan(file) {
+  status.className = '';
+  status.textContent = file ? 'Reading your file…' : 'Planning the sample week…';
+  result.innerHTML = '';
+  const body = new FormData();
+  if (file) body.append('file', file);
+  try {
+    const res = await fetch('/api/guest/plan', { method: 'POST', body });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || 'Something went wrong. Try the sample week.');
+    showFlights(data.flights);
+    render(data.plan);
+    status.textContent = (data.sample ? 'Sample week' : 'Your week') + ', home base ' + esc(data.home) + '.';
+  } catch (err) {
+    status.className = 'err';
+    status.textContent = err.message;
+  }
+}
+
+function showFlights(list) {
+  flightsEl.hidden = false;
+  flightsEl.innerHTML = '<h2 style="font-size:.95rem;padding:14px 16px 6px">Flights</h2>' + list.map(f => `
+    <div class="flight"><span class="fwhen">${esc(f.departure.replace('T', ' '))}</span>
+    <span class="froute">${esc(f.from)} → ${esc(f.to)}</span></div>`).join('');
+}
+
+function render(d) {
+  result.innerHTML = `
+    <div class="hero">
+      <div class="big">Save ${money(d.savings)}</div>
+      <div class="cap">${money(d.optimal.total)} vs ${money(d.habit.total)} flying home every night</div>
+    </div>
+    <section><h2>Best plan — ${money(d.optimal.total)}</h2>${steps(d.optimal)}
+      <div class="total"><span>Total</span><span>${money(d.optimal.total)}</span></div></section>
+    <section class="habit"><details><summary>Old way — ${money(d.habit.total)}</summary>${steps(d.habit)}
+      <div class="total"><span>Total</span><span>${money(d.habit.total)}</span></div></details></section>`;
+}
+
+function steps(p) {
+  return p.steps.map(s => `<div class="step"><span class="when">${esc(s.when)}</span>
+    <span class="what">${esc(s.icon)} ${esc(s.text)}</span>
+    <span class="cost">${s.cost ? money(s.cost) : '—'}</span></div>`).join('');
+}
+
+document.getElementById('file').addEventListener('change', e => { if (e.target.files[0]) plan(e.target.files[0]); });
+document.getElementById('again').addEventListener('click', () => plan(null));
+plan(null);
+</script>
+</body>
+</html>
