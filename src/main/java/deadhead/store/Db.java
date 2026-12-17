@@ -12,6 +12,9 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 
+import com.zaxxer.hikari.HikariConfig;
+import com.zaxxer.hikari.HikariDataSource;
+
 /**
  * The one place that knows how to open a database connection, and the only
  * place that cares which engine is on the other end.
@@ -30,6 +33,8 @@ public class Db {
     private final String user;
     private final String pass;
     private final boolean postgres;
+    /** Postgres only; SQLite is a local file and gains nothing from a pool. */
+    private volatile HikariDataSource pool;
 
     public Db(@Value("${deadhead.db.url:}") String override) {
         if (override != null && !override.isBlank()) {
@@ -59,7 +64,11 @@ public class Db {
             user = auth[0];
             pass = auth.length > 1 ? auth[1] : "";
             int port = u.getPort() == -1 ? 5432 : u.getPort();
-            jdbcUrl = "jdbc:postgresql://" + u.getHost() + ":" + port + u.getPath() + "?sslmode=require";
+            // connectTimeout: a Neon compute waking from zero answers in a few
+            // seconds; ten is plenty, and it fails fast enough to retry inside
+            // Heroku's 30 s request limit (specs/002-cold-start-error).
+            jdbcUrl = "jdbc:postgresql://" + u.getHost() + ":" + port + u.getPath()
+                + "?sslmode=require&connectTimeout=10&socketTimeout=60&tcpKeepAlive=true";
         }
     }
 
@@ -67,11 +76,50 @@ public class Db {
         return postgres;
     }
 
+    /**
+     * At most five Postgres connections, none kept open while idle
+     * (minimumIdle 0, closed after 60 s), so Neon can still scale to zero
+     * between visits. Connections within one page load are reused instead of
+     * each paying a fresh TLS handshake (specs/002-cold-start-error).
+     */
+    private HikariDataSource pool() {
+        HikariDataSource p = pool;
+        if (p == null) {
+            synchronized (this) {
+                if (pool == null) {
+                    HikariConfig cfg = new HikariConfig();
+                    cfg.setJdbcUrl(jdbcUrl);
+                    if (user != null) {
+                        cfg.setUsername(user);
+                        cfg.setPassword(pass);
+                    }
+                    cfg.setPoolName("deadhead");
+                    cfg.setMaximumPoolSize(5);
+                    cfg.setMinimumIdle(0);
+                    cfg.setIdleTimeout(60_000);
+                    cfg.setMaxLifetime(300_000);
+                    cfg.setConnectionTimeout(15_000);
+                    // Don't open a connection at startup; the first query does.
+                    cfg.setInitializationFailTimeout(-1);
+                    pool = new HikariDataSource(cfg);
+                }
+                p = pool;
+            }
+        }
+        return p;
+    }
+
+    @jakarta.annotation.PreDestroy
+    void close() {
+        if (pool != null) pool.close();
+    }
+
     /** Cold dynos and fresh databases occasionally fail the first attempt — retry briefly. */
     public Connection connect() throws SQLException {
         SQLException last = null;
         for (int attempt = 0; attempt < 3; attempt++) {
             try {
+                if (postgres) return pool().getConnection();
                 return user == null
                     ? DriverManager.getConnection(jdbcUrl)
                     : DriverManager.getConnection(jdbcUrl, user, pass);
