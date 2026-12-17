@@ -69,6 +69,16 @@ public class UserSettings {
         }
     }
 
+    /** The shipped defaults alone, for a guest with no account (no database read). */
+    public Properties defaultsOnly() {
+        Properties p = new Properties();
+        for (String k : defaults.stringPropertyNames()) {
+            String v = defaults.getProperty(k, "");
+            if (!v.isBlank()) p.setProperty(k, v.trim());
+        }
+        return p;
+    }
+
     /** The defaults overlaid with this account's saved values — what the planner reads. */
     public Properties forUser(long userId) {
         Properties p = new Properties();

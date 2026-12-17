@@ -19,4 +19,10 @@ public class PageController {
     String register() {
         return "forward:/register.html";
     }
+
+    /** Try Deadhead without an account (specs/001-guest-plan-preview). */
+    @GetMapping("/try")
+    public String tryIt() {
+        return "forward:/try.html";
+    }
 }
